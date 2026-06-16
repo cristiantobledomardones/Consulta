@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dashboard de Ventas por Sucursal</title>
+<style>
+  :root {
+    --bg:        #0f1117;
+    --surface:   #1a1d27;
+    --border:    #2a2d3e;
+    --accent:    #4f8ef7;
+    --accent2:   #38d9a9;
+    --warn:      #ffa94d;
+    --danger:    #ff6b6b;
+    --text:      #e8eaf0;
+    --muted:     #6b7280;
+    --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+    --font-sans: 'Inter', system-ui, sans-serif;
+    --radius:    10px;
+  }
+
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap');
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+  }
+
+  /* ─ Topbar ─ */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .logo {
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: -.3px;
+    color: var(--accent);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .logo svg { opacity: .9; }
+  .top-actions { display: flex; gap: 10px; align-items: center; }
+
+  /* ─ Buttons ─ */
+  button {
+    font-family: var(--font-sans);
+    cursor: pointer;
+    border: none;
+    border-radius: 7px;
+    font-size: .85rem;
+    font-weight: 500;
+    transition: all .15s;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #fff;
+    padding: 8px 18px;
+  }
+  .btn-primary:hover { background: #3a7de8; }
+  .btn-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 14px;
+  }
+  .btn-secondary:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-sm { padding: 5px 12px; font-size: .78rem; }
+  .btn-danger { background: var(--danger); color: #fff; }
+  .btn-success { background: var(--accent2); color: #0f1117; }
+
+  /* ─ Main layout ─ */
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px; }
+
+  /* ─ Controls bar ─ */
+  .controls {
+    display: flex;
+    gap: 12px;
+    align-items: flex-end;
+    margin-bottom: 28px;
+    flex-wrap: wrap;
+  }
+  .field { display: flex; flex-direction: column; gap: 5px; }
+  .field label { font-size: .75rem; color: var(--muted); font-weight: 500; letter-spacing: .5px; text-transform: uppercase; }
+  .field input {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: .9rem;
+    padding: 8px 12px;
+    outline: none;
+    transition: border-color .15s;
+    min-width: 160px;
+  }
+  .field input:focus { border-color: var(--accent); }
+
+  /* ─ Status badge ─ */
+  .status-dot {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: .78rem;
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-weight: 500;
+  }
+  .status-dot .dot { width: 7px; height: 7px; border-radius: 50%; }
+  .status-ok  { background: rgba(56,217,169,.12); color: var(--accent2); }
+  .status-ok .dot { background: var(--accent2); }
+  .status-err { background: rgba(255,107,107,.1);  color: var(--danger); }
+  .status-err .dot { background: var(--danger); }
+  .status-warn { background: rgba(255,169,77,.1); color: var(--warn); }
+  .status-warn .dot { background: var(--warn); }
+
+  /* ─ KPI row ─ */
+  .kpi-row {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+    margin-bottom: 28px;
+  }
+  .kpi-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+  }
+  .kpi-label { font-size: .7rem; text-transform: uppercase; letter-spacing: .6px; color: var(--muted); margin-bottom: 8px; }
+  .kpi-value { font-size: 1.5rem; font-weight: 700; font-family: var(--font-mono); color: var(--text); }
+  .kpi-sub   { font-size: .75rem; margin-top: 4px; color: var(--muted); }
+  .kpi-delta { font-size: .8rem; font-weight: 600; margin-top: 6px; }
+  .up   { color: var(--accent2); }
+  .down { color: var(--danger); }
+  .flat { color: var(--muted); }
+
+  /* ─ Table ─ */
+  .table-wrap {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: auto;
+  }
+  .table-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+  .table-title { font-weight: 600; font-size: .9rem; }
+  .table-meta  { font-size: .75rem; color: var(--muted); }
+
+  table { width: 100%; border-collapse: collapse; font-size: .85rem; }
+  thead th {
+    padding: 10px 16px;
+    text-align: right;
+    font-size: .7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: .5px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  thead th:first-child { text-align: left; }
+  tbody tr { border-bottom: 1px solid var(--border); transition: background .1s; }
+  tbody tr:last-child { border-bottom: none; }
+  tbody tr:hover { background: rgba(79,142,247,.04); }
+  tbody td { padding: 11px 16px; text-align: right; font-family: var(--font-mono); }
+  tbody td:first-child {
+    text-align: left;
+    font-family: var(--font-sans);
+    font-weight: 500;
+  }
+  .td-name { font-size: .85rem; }
+  .td-code { font-size: .7rem; color: var(--muted); font-family: var(--font-mono); }
+
+  .col-actual { color: var(--accent); }
+  .col-ant    { color: var(--muted); }
+  .col-delta  { font-weight: 600; }
+
+  tfoot td {
+    padding: 11px 16px;
+    text-align: right;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    border-top: 2px solid var(--border);
+    font-size: .9rem;
+  }
+  tfoot td:first-child { text-align: left; font-family: var(--font-sans); }
+
+  /* ─ Modal ─ */
+  .overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.65);
+    z-index: 200;
+    align-items: center;
+    justify-content: center;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    width: 100%;
+    max-width: 480px;
+    padding: 28px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.5);
+  }
+  .modal h2 { font-size: 1rem; font-weight: 700; margin-bottom: 20px; display: flex; align-items: center; gap: 8px; }
+  .modal-fields { display: flex; flex-direction: column; gap: 14px; }
+  .modal-fields .field input { min-width: unset; width: 100%; }
+  .modal-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 22px; justify-content: flex-end; }
+  .modal-test { display: flex; align-items: center; gap: 10px; margin-top: 14px; }
+
+  /* ─ Empty / loading ─ */
+  .empty-state {
+    text-align: center;
+    padding: 60px 24px;
+    color: var(--muted);
+  }
+  .empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+  .empty-state p { font-size: .9rem; }
+
+  .spinner {
+    display: inline-block;
+    width: 18px; height: 18px;
+    border: 2px solid var(--border);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin .7s linear infinite;
+    vertical-align: middle;
+    margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .msg { padding: 10px 14px; border-radius: 7px; font-size: .83rem; margin-top: 10px; }
+  .msg-ok  { background: rgba(56,217,169,.12); color: var(--accent2); }
+  .msg-err { background: rgba(255,107,107,.1);  color: var(--danger); }
+
+  /* ─ Separator ─ */
+  .section-sep {
+    display: flex; align-items: center; gap: 12px;
+    margin: 24px 0 16px;
+    font-size: .72rem; text-transform: uppercase;
+    letter-spacing: .6px; color: var(--muted);
+  }
+  .section-sep::before, .section-sep::after {
+    content: ''; flex: 1; height: 1px; background: var(--border);
+  }
+
+  @media (max-width: 640px) {
+    .modal-row { grid-template-columns: 1fr; }
+    .controls { flex-direction: column; align-items: stretch; }
+    .kpi-row { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header>
+  <div class="logo">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/>
+    </svg>
+    Dashboard de Ventas
+  </div>
+  <div class="top-actions">
+    <span id="dbStatus" class="status-dot status-warn"><span class="dot"></span> Sin configurar</span>
+    <button class="btn-secondary btn-sm" onclick="openConfig()">⚙ Configurar BD</button>
+  </div>
+</header>
+
+<!-- ═══════════════════ MAIN ═══════════════════ -->
+<main>
+  <!-- Controls -->
+  <div class="controls">
+    <div class="field">
+      <label>Fecha de consulta</label>
+      <input type="date" id="fechaInput" />
+    </div>
+    <button class="btn-primary" onclick="cargarVentas()">
+      Consultar
+    </button>
+    <button class="btn-secondary" onclick="exportarCSV()">↓ CSV</button>
+  </div>
+
+  <!-- KPI cards -->
+  <div class="kpi-row" id="kpiRow" style="display:none">
+    <div class="kpi-card">
+      <div class="kpi-label">Venta del día — Actual</div>
+      <div class="kpi-value" id="kpiDiaAct">—</div>
+      <div class="kpi-sub" id="kpiDiaActFecha"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Venta del día — Año anterior</div>
+      <div class="kpi-value col-ant" id="kpiDiaAnt">—</div>
+      <div class="kpi-sub" id="kpiDiaAntFecha"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Δ Día vs año anterior</div>
+      <div class="kpi-value col-delta" id="kpiDiaDelta">—</div>
+      <div class="kpi-sub">Variación porcentual</div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Acumulado mes — Actual</div>
+      <div class="kpi-value" id="kpiMesAct">—</div>
+      <div class="kpi-sub" id="kpiMesActFecha"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Acumulado mes — Año anterior</div>
+      <div class="kpi-value col-ant" id="kpiMesAnt">—</div>
+      <div class="kpi-sub" id="kpiMesAntFecha"></div>
+    </div>
+    <div class="kpi-card">
+      <div class="kpi-label">Δ Mes vs año anterior</div>
+      <div class="kpi-value col-delta" id="kpiMesDelta">—</div>
+      <div class="kpi-sub">Variación porcentual</div>
+    </div>
+  </div>
+
+  <!-- Table - Día -->
+  <div id="tableDia" style="display:none">
+    <div class="section-sep">Venta diaria por sucursal</div>
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title">Detalle por sucursal — día</span>
+        <span class="table-meta" id="metaDia"></span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Sucursal</th>
+            <th>Venta día actual</th>
+            <th>Mismo día año ant.</th>
+            <th>Δ Monto</th>
+            <th>Δ %</th>
+          </tr>
+        </thead>
+        <tbody id="bodyDia"></tbody>
+        <tfoot id="footDia"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Table - Mes -->
+  <div id="tableMes" style="display:none">
+    <div class="section-sep">Acumulado mensual por sucursal</div>
+    <div class="table-wrap">
+      <div class="table-header">
+        <span class="table-title">Detalle por sucursal — mes</span>
+        <span class="table-meta" id="metaMes"></span>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>Sucursal</th>
+            <th>Acumulado mes actual</th>
+            <th>Mismo período año ant.</th>
+            <th>Δ Monto</th>
+            <th>Δ %</th>
+          </tr>
+        </thead>
+        <tbody id="bodyMes"></tbody>
+        <tfoot id="footMes"></tfoot>
+      </table>
+    </div>
+  </div>
+
+  <!-- Empty -->
+  <div class="empty-state" id="emptyState">
+    <div class="icon">📊</div>
+    <p>Selecciona una fecha y haz clic en <strong>Consultar</strong> para ver las ventas por sucursal.</p>
+    <p style="margin-top:8px;font-size:.8rem;">Configura la conexión a la base de datos con el botón <strong>Configurar BD</strong>.</p>
+  </div>
+
+  <div class="empty-state" id="loadingState" style="display:none">
+    <div class="spinner"></div> Cargando datos…
+  </div>
+
+  <div class="empty-state" id="errorState" style="display:none">
+    <div class="icon">⚠️</div>
+    <p id="errorMsg">Error al cargar datos.</p>
+  </div>
+</main>
+
+<!-- ═══════════════════ MODAL CONFIG ═══════════════════ -->
+<div class="overlay" id="configOverlay" onclick="closeIfBg(event)">
+  <div class="modal">
+    <h2>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="3"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14M4.93 4.93a10 10 0 0 0 0 14.14"/>
+      </svg>
+      Configuración de base de datos
+    </h2>
+    <div class="modal-fields">
+      <div class="modal-row">
+        <div class="field">
+          <label>Servidor / IP</label>
+          <input type="text" id="cfgServer" placeholder="192.168.1.10" />
+        </div>
+        <div class="field">
+          <label>Puerto</label>
+          <input type="number" id="cfgPort" value="1433" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Base de datos</label>
+        <input type="text" id="cfgDb" placeholder="mi_base_de_datos" />
+      </div>
+      <div class="modal-row">
+        <div class="field">
+          <label>Usuario</label>
+          <input type="text" id="cfgUser" placeholder="sa" />
+        </div>
+        <div class="field">
+          <label>Contraseña</label>
+          <input type="password" id="cfgPass" placeholder="••••••••" />
+        </div>
+      </div>
+      <div class="field" style="flex-direction:row;align-items:center;gap:8px;margin-top:4px;">
+        <input type="checkbox" id="cfgEncrypt" style="width:auto;min-width:auto;" />
+        <label for="cfgEncrypt" style="text-transform:none;letter-spacing:0;font-size:.85rem;color:var(--text);cursor:pointer;">
+          Cifrado SSL (encrypt)
+        </label>
+      </div>
+    </div>
+
+    <!-- Probar conexión -->
+    <div class="modal-test">
+      <button class="btn-secondary btn-sm" onclick="probarConexion()">Probar conexión</button>
+      <span id="testResult"></span>
+    </div>
+    <div id="testMsg"></div>
+
+    <div class="modal-actions">
+      <button class="btn-secondary" onclick="closeConfig()">Cancelar</button>
+      <button class="btn-primary" onclick="guardarConfig()">Guardar configuración</button>
+    </div>
+    <div id="saveMsg"></div>
+  </div>
+</div>
+
+<script>
+// ═══════════ Utilidades ═══════════
+const fmt = n => new Intl.NumberFormat('es-CL', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(n);
+const fmtM = n => '$' + fmt(n);
+
+function delta(actual, anterior) {
+  if (anterior === 0 && actual === 0) return { pct: 0, cls: 'flat', sign: '' };
+  if (anterior === 0) return { pct: null, cls: 'up', sign: '+' };
+  const p = ((actual - anterior) / Math.abs(anterior)) * 100;
+  return { pct: p, cls: p > 0 ? 'up' : p < 0 ? 'down' : 'flat', sign: p >= 0 ? '+' : '' };
+}
+function fmtDelta(d) {
+  if (d.pct === null) return 'N/A (nuevo)';
+  return d.sign + d.pct.toFixed(1) + '%';
+}
+
+function today() {
+  const d = new Date();
+  return d.toISOString().slice(0, 10);
+}
+
+let lastData = null;
+
+// ═══════════ Carga de datos ═══════════
+async function cargarVentas() {
+  const fecha = document.getElementById('fechaInput').value;
+  if (!fecha) return alert('Selecciona una fecha.');
+
+  setState('loading');
+  try {
+    const res = await fetch(`/api/ventas?fecha=${fecha}`);
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Error desconocido');
+    lastData = data;
+    renderDashboard(data);
+    setState('data');
+  } catch (err) {
+    setState('error', err.message);
+  }
+}
+
+function setState(s, msg) {
+  document.getElementById('emptyState').style.display  = s === 'empty'   ? '' : 'none';
+  document.getElementById('loadingState').style.display = s === 'loading'  ? '' : 'none';
+  document.getElementById('errorState').style.display   = s === 'error'    ? '' : 'none';
+  document.getElementById('kpiRow').style.display        = s === 'data'     ? '' : 'none';
+  document.getElementById('tableDia').style.display      = s === 'data'     ? '' : 'none';
+  document.getElementById('tableMes').style.display      = s === 'data'     ? '' : 'none';
+  if (msg) document.getElementById('errorMsg').textContent = msg;
+}
+
+function renderDashboard(data) {
+  const suc = data.sucursales;
+
+  // ─ KPIs totales ─
+  const totDiaAct  = suc.reduce((s, r) => s + r.dia_actual,  0);
+  const totDiaAnt  = suc.reduce((s, r) => s + r.dia_anterior, 0);
+  const totMesAct  = suc.reduce((s, r) => s + r.mes_actual,  0);
+  const totMesAnt  = suc.reduce((s, r) => s + r.mes_anterior, 0);
+
+  const dDia = delta(totDiaAct, totDiaAnt);
+  const dMes = delta(totMesAct, totMesAnt);
+
+  const [, mAct, dAct] = data.fecha_consulta.split('-');
+  const [, mAnt, dAnt] = data.fecha_anterior.split('-');
+
+  document.getElementById('kpiDiaAct').textContent = fmtM(totDiaAct);
+  document.getElementById('kpiDiaAnt').textContent = fmtM(totDiaAnt);
+  document.getElementById('kpiDiaActFecha').textContent = formatFecha(data.fecha_consulta);
+  document.getElementById('kpiDiaAntFecha').textContent = formatFecha(data.fecha_anterior);
+
+  const elDiaDelta = document.getElementById('kpiDiaDelta');
+  elDiaDelta.textContent = fmtDelta(dDia);
+  elDiaDelta.className = 'kpi-value col-delta ' + dDia.cls;
+
+  document.getElementById('kpiMesAct').textContent = fmtM(totMesAct);
+  document.getElementById('kpiMesAnt').textContent = fmtM(totMesAnt);
+  document.getElementById('kpiMesActFecha').textContent = `${formatFecha(data.mes_inicio)} al ${formatFecha(data.fecha_consulta)}`;
+  document.getElementById('kpiMesAntFecha').textContent = `${formatFecha(data.mes_inicio_anterior)} al ${formatFecha(data.fecha_anterior)}`;
+
+  const elMesDelta = document.getElementById('kpiMesDelta');
+  elMesDelta.textContent = fmtDelta(dMes);
+  elMesDelta.className = 'kpi-value col-delta ' + dMes.cls;
+
+  // ─ Meta info ─
+  document.getElementById('metaDia').textContent = `${formatFecha(data.fecha_consulta)} vs ${formatFecha(data.fecha_anterior)}`;
+  document.getElementById('metaMes').textContent = `Mes actual vs mismo período año anterior`;
+
+  // ─ Tabla día ─
+  renderTabla('bodyDia', 'footDia', suc, 'dia_actual', 'dia_anterior');
+  // ─ Tabla mes ─
+  renderTabla('bodyMes', 'footMes', suc, 'mes_actual', 'mes_anterior');
+}
+
+function renderTabla(bodyId, footId, suc, campoAct, campoAnt) {
+  const body = document.getElementById(bodyId);
+  const foot = document.getElementById(footId);
+
+  let totAct = 0, totAnt = 0;
+  body.innerHTML = suc.map(s => {
+    const act = s[campoAct], ant = s[campoAnt];
+    totAct += act; totAnt += ant;
+    const d = delta(act, ant);
+    const monto = act - ant;
+    return `<tr>
+      <td><div class="td-name">${s.nombre}</div><div class="td-code">${s.codigo}</div></td>
+      <td class="col-actual">${fmtM(act)}</td>
+      <td class="col-ant">${fmtM(ant)}</td>
+      <td class="${d.cls}">${monto >= 0 ? '+' : ''}${fmtM(monto)}</td>
+      <td class="col-delta ${d.cls}">${fmtDelta(d)}</td>
+    </tr>`;
+  }).join('');
+
+  const dTot = delta(totAct, totAnt);
+  const mTot = totAct - totAnt;
+  foot.innerHTML = `<tr>
+    <td>TOTAL</td>
+    <td class="col-actual">${fmtM(totAct)}</td>
+    <td class="col-ant">${fmtM(totAnt)}</td>
+    <td class="${dTot.cls}">${mTot >= 0 ? '+' : ''}${fmtM(mTot)}</td>
+    <td class="col-delta ${dTot.cls}">${fmtDelta(dTot)}</td>
+  </tr>`;
+}
+
+function formatFecha(str) {
+  if (!str) return '';
+  const [y, m, d] = str.split('-');
+  const meses = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+  return `${parseInt(d)} ${meses[parseInt(m)-1]} ${y}`;
+}
+
+// ═══════════ Exportar CSV ═══════════
+function exportarCSV() {
+  if (!lastData) return alert('No hay datos para exportar.');
+  const suc = lastData.sucursales;
+  const rows = [['Codigo','Sucursal','Venta Dia Actual','Venta Dia Ant','Delta Dia','Acum Mes Actual','Acum Mes Ant','Delta Mes']];
+  suc.forEach(s => {
+    const dDia = delta(s.dia_actual, s.dia_anterior);
+    const dMes = delta(s.mes_actual, s.mes_anterior);
+    rows.push([s.codigo, s.nombre, s.dia_actual, s.dia_anterior, fmtDelta(dDia), s.mes_actual, s.mes_anterior, fmtDelta(dMes)]);
+  });
+  const csv = rows.map(r => r.join(';')).join('\n');
+  const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = `ventas_${lastData.fecha_consulta}.csv`;
+  link.click();
+}
+
+// ═══════════ Config modal ═══════════
+function openConfig() {
+  fetch('/api/config')
+    .then(r => r.json())
+    .then(cfg => {
+      if (cfg.configured) {
+        document.getElementById('cfgServer').value  = cfg.server  || '';
+        document.getElementById('cfgPort').value    = cfg.port    || 1433;
+        document.getElementById('cfgDb').value      = cfg.database || '';
+        document.getElementById('cfgUser').value    = cfg.user    || '';
+        document.getElementById('cfgPass').value    = '';   // no pre-fill password
+        document.getElementById('cfgEncrypt').checked = cfg.encrypt || false;
+      }
+    });
+  document.getElementById('testMsg').innerHTML = '';
+  document.getElementById('saveMsg').innerHTML = '';
+  document.getElementById('testResult').innerHTML = '';
+  document.getElementById('configOverlay').classList.add('open');
+}
+
+function closeConfig() {
+  document.getElementById('configOverlay').classList.remove('open');
+}
+
+function closeIfBg(e) {
+  if (e.target === document.getElementById('configOverlay')) closeConfig();
+}
+
+function getFormCfg() {
+  return {
+    server:   document.getElementById('cfgServer').value.trim(),
+    port:     document.getElementById('cfgPort').value,
+    database: document.getElementById('cfgDb').value.trim(),
+    user:     document.getElementById('cfgUser').value.trim(),
+    password: document.getElementById('cfgPass').value,
+    encrypt:  document.getElementById('cfgEncrypt').checked,
+  };
+}
+
+async function probarConexion() {
+  const cfg = getFormCfg();
+  const btn = event.target;
+  btn.disabled = true;
+  btn.textContent = 'Probando…';
+  document.getElementById('testMsg').innerHTML = '';
+  try {
+    const res = await fetch('/api/config/test', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(cfg) });
+    const data = await res.json();
+    document.getElementById('testMsg').innerHTML = `<div class="msg ${data.ok ? 'msg-ok' : 'msg-err'}">${data.message}</div>`;
+  } catch {
+    document.getElementById('testMsg').innerHTML = '<div class="msg msg-err">Error de red al probar.</div>';
+  }
+  btn.disabled = false;
+  btn.textContent = 'Probar conexión';
+}
+
+async function guardarConfig() {
+  const cfg = getFormCfg();
+  if (!cfg.server || !cfg.database || !cfg.user || !cfg.password) {
+    document.getElementById('saveMsg').innerHTML = '<div class="msg msg-err">Completa todos los campos obligatorios.</div>';
+    return;
+  }
+  try {
+    const res = await fetch('/api/config', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(cfg) });
+    const data = await res.json();
+    if (data.ok) {
+      document.getElementById('saveMsg').innerHTML = '<div class="msg msg-ok">✓ Configuración guardada correctamente.</div>';
+      checkDbStatus();
+      setTimeout(closeConfig, 1500);
+    }
+  } catch {
+    document.getElementById('saveMsg').innerHTML = '<div class="msg msg-err">Error al guardar.</div>';
+  }
+}
+
+// ═══════════ Status badge ═══════════
+async function checkDbStatus() {
+  const el = document.getElementById('dbStatus');
+  try {
+    const res = await fetch('/api/config');
+    const data = await res.json();
+    if (data.configured) {
+      el.className = 'status-dot status-ok';
+      el.innerHTML = '<span class="dot"></span> BD configurada';
+    } else {
+      el.className = 'status-dot status-warn';
+      el.innerHTML = '<span class="dot"></span> Sin configurar';
+    }
+  } catch {
+    el.className = 'status-dot status-err';
+    el.innerHTML = '<span class="dot"></span> Error';
+  }
+}
+
+// ═══════════ Init ═══════════
+document.getElementById('fechaInput').value = today();
+checkDbStatus();
+</script>
+</body>
+</html>
